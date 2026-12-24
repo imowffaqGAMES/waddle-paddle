@@ -1,0 +1,9 @@
+# Tells Render (render.com) how to run the game as a website.
+services:
+  - type: web
+    name: waddle-paddle
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /
