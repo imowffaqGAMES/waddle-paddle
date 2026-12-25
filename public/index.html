@@ -20,7 +20,7 @@
     [hidden] { display: none !important; }
     .screen {
       position: absolute; inset: 0; margin: auto; max-width: 62vh; box-sizing: border-box; padding: 24px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+      display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; gap: 16px;
       font-family: "Chalkboard SE", "Comic Sans MS", "Comic Neue", casual, "Trebuchet MS", sans-serif; font-weight: bold;
       color: #fff; text-align: center; background: #2f9bca;
     }
@@ -37,23 +37,29 @@
     .screen input::placeholder { letter-spacing: 0; font-size: 20px; color: #6b7490; }
     .screen form { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
     .screen button:nth-of-type(even), .screen form button { border-radius: 24px 190px 28px 170px / 180px 24px 200px 22px; }
+    .screen #name { letter-spacing: 0; font-size: 24px; background: #fff6d6; }
+    #players { background: #1b2036; border-radius: 90px 12px 80px 14px / 14px 80px 12px 90px; padding: 4px 14px; font-size: 16px; overflow-wrap: anywhere; }
     #create { rotate: -1.2deg; } #join button { rotate: .8deg; } #solo { rotate: -.6deg; }
     .screen h1, #room-code { rotate: -2deg; }
     .orange { background: #ff7a3d; } .purple { background: #8a5cf0; } .grey { background: #66708c; } .green { background: #35b86c; }
-    #lobby { gap: 12px; padding: 12px 24px; }
+    #lobby { gap: 9px; padding: 10px 24px; }
     .screen .small { min-height: 48px; max-width: 170px; font-size: 18px; }
     .screen button:disabled { filter: grayscale(1); opacity: .6; cursor: default; }
     .pair { width: 100%; max-width: 300px; display: flex; gap: 10px; }
     .screen .mode { min-height: 58px; background: #66708c; }
     .screen .mode.chosen { background: #ff7a3d; box-shadow: inset 0 -8px 0 #0003, 0 0 0 5px #ffd23f; }
-    #mode-info { min-height: 50px; }
+    .maps { width: 100%; max-width: 300px; display: flex; align-items: stretch; gap: 8px; }
+    .maps p { flex: 1; border: 5px solid #1b2036; border-radius: 24px 90px 20px 80px / 80px 20px 90px 24px; padding: 7px 4px 5px; color: #1b2036; }
+    .maps b { display: block; font-size: 19px; line-height: 1.15; }
+    .maps span { display: block; font-size: 13px; line-height: 1.5; }
+    .screen .maps button { width: 48px; min-height: 58px; font-size: 20px; padding: 0 0 4px; background: #8a5cf0; }
     .npcs { width: 100%; max-width: 300px; display: flex; align-items: center; gap: 10px; }
     .npcs p { flex: 1; }
     .npcs b { display: block; font-size: 34px; line-height: 1; color: #ffd23f; -webkit-text-stroke: 7px #1b2036; paint-order: stroke fill; }
     .screen .npcs button { width: 62px; min-height: 58px; font-size: 32px; line-height: 1; background: #8a5cf0; }
     #error { min-height: 26px; color: #fff; background: #1b2036; border-radius: 90px 12px 80px 14px / 14px 80px 12px 90px; padding: 6px 14px; }
     #error:empty { visibility: hidden; }
-    #room-code { font-size: 64px; line-height: 1; letter-spacing: 8px; margin-right: -8px; color: #ffd23f; }
+    #room-code { font-size: 52px; line-height: 1; letter-spacing: 8px; margin-right: -8px; color: #ffd23f; }
     #address { display: inline-block; margin: 4px 0; background: #1b2036; border-radius: 90px 12px 80px 14px / 14px 80px 12px 90px; padding: 5px 14px; user-select: text; -webkit-user-select: text; }
     #notice { background: none; pointer-events: none; justify-content: flex-start; padding-top: 13vh; text-shadow: 0 2px 4px #1b2036; }
     #notice-big { font-size: 60px; line-height: 1.05; color: #ffd23f; }
@@ -76,6 +82,7 @@
 
   <div id="menu" class="screen">
     <h1>WADDLE<br>PADDLE</h1>
+    <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Write your name" aria-label="Your name">
     <button id="create" class="orange">MAKE A ROOM</button>
     <p>or join another phone:</p>
     <form id="join">
@@ -97,6 +104,8 @@
       <button id="race" class="mode">RACE</button>
     </div>
     <p id="mode-info"></p>
+    <p id="players"></p>
+    <div class="maps"></div>
     <div class="npcs"></div>
     <button id="start" class="green">START</button>
     <button id="leave" class="grey small">LEAVE</button>
@@ -104,7 +113,8 @@
 
   <div id="setup" class="screen" hidden>
     <h1>READY?</h1>
-    <p>You paddle with both penguins.<br>First to the finish wins!</p>
+    <p>You paddle with both ducks.<br>Finish before the time is up!</p>
+    <div class="maps"></div>
     <div class="npcs"></div>
     <button id="solo-start" class="green">START</button>
     <button id="back" class="grey small">BACK</button>

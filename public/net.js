@@ -9,11 +9,12 @@ export class Net {
     this.on = on;
     this.seat = null;     // { code, token, address }
     this.play = null;     // { float, sides }: what this phone steers
+    this.names = [];
     this.clearMatch();
   }
 
-  createRoom() { this.connect({ t: 'create' }); }
-  joinRoom(code) { this.connect({ t: 'join', code }); }
+  createRoom(name) { this.connect({ t: 'create', name }); }
+  joinRoom(code, name) { this.connect({ t: 'join', code, name }); }
 
   // After a page refresh: go back to the seat this phone had.
   resume() {
@@ -25,6 +26,7 @@ export class Net {
 
   comeBack() { return { t: 'rejoin', code: this.seat.code, token: this.seat.token }; }
   press(side) { this.send({ t: 'press', side }); }
+  throwFish(angle, power) { this.send({ t: 'throw', angle, power }); }
   settings(choice) { this.send({ t: 'settings', ...choice }); }
   start() { this.send({ t: 'start' }); }
   lobby() { this.send({ t: 'lobby' }); }
@@ -75,11 +77,13 @@ export class Net {
     } else if (message.t === 'match') {
       this.clearMatch();
       this.play = message.you;
+      this.names = message.names; // one for every float
       this.buffer = [message.world];
       this.on.match(message.id);
     } else if (message.t === 'state') {
       this.addState(message.world);
     } else if (message.t === 'room') {
+      if (message.names.length) this.names = message.names;
       this.on.room(message);
     } else if (message.t === 'error') {
       this.forget();
@@ -130,10 +134,17 @@ export class Net {
       y: from.y + (to.y - from.y) * k,
       ...(from.angle === undefined ? {} : { angle: from.angle + (to.angle - from.angle) * k }),
     });
+    // Fish come and go, so they are matched by their number.
+    const mixAll = name => (b ? a[name].map((from) => {
+      const to = b[name].find(other => other.id === from.id);
+      return to ? { ...mix(from, to), ...(from.part === undefined ? {} : { part: from.part + (to.part - from.part) * k }) } : from;
+    }) : a[name]);
     const world = {
       ...a, time,
       floats: b ? a.floats.map((f, i) => mix(f, b.floats[i])) : a.floats,
       bears: b ? a.bears.map((bear, i) => mix(bear, b.bears[i])) : a.bears,
+      swimmers: b ? a.swimmers.map((s, i) => mix(s, b.swimmers[i])) : a.swimmers,
+      fish: mixAll('fish'), throws: mixAll('throws'),
       events: [],
     };
     return { world, events: this.events.splice(0) };

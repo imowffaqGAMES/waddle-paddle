@@ -51,7 +51,13 @@ async function pair(t, { settings, begin = true } = {}) {
   return { phone, rooms, a, b, seatA, seatB, room: rooms.get(seatA.code) };
 }
 
-test('two phones get different penguins and the same match', async (t) => {
+// Puts all floats just past the line, after a whole lap.
+function finishRace(room) {
+  const { points, lap } = room.world.track, line = points[1];
+  for (const f of room.world.floats) Object.assign(f, { x: line.x, y: line.y, at: 1, progress: lap + line.along });
+}
+
+test('two phones get different ducks and the same match', async (t) => {
   const { a, b, seatA } = await pair(t);
   assert.match(seatA.code, /^\d{4}$/);
   assert.deepEqual((await a.get(m => m.t === 'match')).you, { float: 0, sides: ['left'] });
@@ -62,7 +68,7 @@ test('two phones get different penguins and the same match', async (t) => {
   assert.deepEqual(same.world, one.world);
 });
 
-test('each phone moves only its own penguin, and both see it', async (t) => {
+test('each phone moves only its own duck, and both see it', async (t) => {
   const { a, b } = await pair(t);
   await a.phase('playing'); await b.phase('playing');
   b.send({ t: 'press', side: 'left' }); // pretending to be the teammate must not work
@@ -102,8 +108,7 @@ test('losing a phone pauses the match and coming back continues it', async (t) =
 test('play again starts a new match for both', async (t) => {
   const { a, b, room } = await pair(t);
   await a.phase('playing');
-  const { points, finish } = room.world.track, line = points[finish + 1];
-  Object.assign(room.world.floats[0], { x: line.x, y: line.y, at: finish + 1 });
+  finishRace(room);
   await a.phase('over'); await b.phase('over');
   b.send({ t: 'again' });
   assert.equal((await a.get(m => m.t === 'match')).id, 2);
@@ -156,7 +161,7 @@ test('one phone alone cannot start', async (t) => {
   assert.equal(rooms.get(code).phase, 'waiting');
 });
 
-test('race: everyone steers their own float with both penguins', async (t) => {
+test('race: everyone steers their own float with both ducks', async (t) => {
   const { a, b, room } = await pair(t, { settings: { mode: 'race', npcs: 2 } });
   assert.deepEqual((await a.get(m => m.t === 'match')).you, { float: 0, sides: ['left', 'right'] });
   const match = await b.get(m => m.t === 'match');
@@ -169,7 +174,7 @@ test('race: everyone steers their own float with both penguins', async (t) => {
     await a.get(m => m.t === 'state' && m.world.events.some(e => e.type === 'paddle' && e.float === 1 && e.side === side));
   }
   b.send({ t: 'press' }); b.send({ t: 'press', side: 'middle' });
-  assert.equal(room.world.floats[0].penguins.left.lastStroke, -10); // nobody moved the other float
+  assert.equal(room.world.floats[0].ducks.left.lastStroke, -10); // nobody moved the other float
 });
 
 test('race: four phones fill all floats, and a leaver is replaced by the computer', async (t) => {
@@ -195,11 +200,76 @@ test('race: four phones fill all floats, and a leaver is replaced by the compute
 test('after a match, both phones can go back and choose again', async (t) => {
   const { a, b, room } = await pair(t);
   await a.phase('playing');
-  const { points, finish } = room.world.track, line = points[finish + 1];
-  Object.assign(room.world.floats[0], { x: line.x, y: line.y, at: finish + 1 });
+  finishRace(room);
   await a.phase('over'); await b.phase('over');
   b.send({ t: 'lobby' });
   await a.phase('waiting');
   a.send({ t: 'settings', mode: 'race' }); a.send({ t: 'start' });
   assert.equal((await b.get(m => m.t === 'match')).you.float, 1);
+});
+
+test('either phone can throw the fish of their float, and both see it fly', async (t) => {
+  const { a, b, room } = await pair(t, { settings: { npcs: 0 } });
+  await a.phase('playing'); await b.phase('playing');
+  const f = room.world.floats[0], bear = room.world.bears[0];
+  Object.assign(bear, { x: f.x + 300, y: f.y, vx: 0, vy: 0 });
+  b.send({ t: 'throw', angle: 0, power: 0.6 }); // nothing to throw yet
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(room.world.throws.length, 0);
+  f.fish = true;
+  await a.get(m => m.t === 'state' && m.world.floats[0].fish);
+  b.send({ t: 'throw' }); b.send({ t: 'throw', angle: 0, power: 0.6 });
+  for (const p of [a, b]) await p.get(m => m.t === 'state' && m.world.throws.length === 1 && !m.world.floats[0].fish);
+  const m = await a.get(x => x.t === 'state' && x.world.events.some(e => e.type === 'yum' || e.type === 'gift'));
+  assert.ok(m);
+});
+
+test('when both people have finished, the computer float is played faster to the end', async (t) => {
+  const { a, b, room } = await pair(t, { settings: { mode: 'race', npcs: 1 } });
+  await a.phase('playing');
+  const { world } = room, { points, lap, lapPoints } = world.track, line = points[1], late = points[lapPoints - 60];
+  world.floats.slice(0, 2).forEach(f => Object.assign(f, { x: line.x, y: line.y, at: 1, progress: lap + line.along }));
+  Object.assign(world.floats[2], { x: late.x, y: late.y, angle: late.angle, at: lapPoints - 60, progress: late.along });
+  const middle = await b.get(m => m.t === 'state' && m.world.floats[1].finishedAt > 0);
+  assert.equal(middle.world.over, false);
+  await a.phase('over'); await b.phase('over');
+  assert.equal(world.places.length, 3);
+  assert.equal(world.places[2], 2);
+  assert.ok(world.floats[2].finishedAt > 0);
+});
+
+test('names: everybody sees them, and strange ones are cleaned', async (t) => {
+  const { phone, rooms } = await start(t);
+  const a = await phone({ t: 'create', name: '  Ann\n\u202e  Marie the very long  ' });
+  const { code, token } = await a.get(m => m.t === 'joined');
+  const b = await phone({ t: 'join', code, name: 'Bob' });
+  const { players } = await a.get(m => m.t === 'room' && m.phones === 2);
+  assert.deepEqual(players, ['Ann Marie th', 'Bob']);
+  a.send({ t: 'start' });
+  assert.deepEqual((await b.get(m => m.t === 'match')).names, ['Ann Marie th & Bob', '']);
+  await a.phase('playing');
+  const again = await phone({ t: 'rejoin', code, token }); // keeps the name
+  assert.equal((await again.get(m => m.t === 'match')).names[0], 'Ann Marie th & Bob');
+  const c = await phone({ t: 'create', name: { evil: 1 } }); // not a name at all
+  assert.deepEqual((await c.get(m => m.t === 'room')).players, ['']);
+  assert.equal(rooms.size, 2);
+});
+
+test('the map is chosen in the waiting room, and everybody gets it', async (t) => {
+  const { a, b, room } = await pair(t, { settings: { map: 'desert', mode: 'race' } });
+  assert.equal((await b.get(m => m.t === 'room' && m.map === 'desert')).mode, 'race');
+  assert.equal((await b.get(m => m.t === 'match')).world.map, 'desert');
+  assert.equal(room.world.map, 'desert');
+  assert.ok(room.world.track.crossing);
+  a.send({ t: 'settings', map: 'sea' }); // not during a race
+  await a.phase('playing');
+  assert.equal(room.map, 'desert');
+});
+
+test('maps that do not exist are ignored', async (t) => {
+  const { a, room } = await pair(t, { begin: false });
+  for (const map of ['moon', '__proto__', 5, null]) a.send({ t: 'settings', map });
+  a.send({ t: 'settings', npcs: 2 });
+  assert.equal((await a.get(m => m.t === 'room' && m.npcs === 2)).map, 'ice');
+  assert.equal(room.map, 'ice');
 });

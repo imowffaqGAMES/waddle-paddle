@@ -30,6 +30,20 @@ export const SOUNDS = {
     tone(c, o, t, { from: 420, to: 150, time: 0.2, gain: 0.6 });
     tone(c, o, t + 0.16, { from: 360, to: 620, time: 0.22, gain: 0.2, type: 'triangle' });
   },
+  // Catching, throwing and giving away fish. Dry sounds: bubbles are for paddling.
+  catch(c, o, t) { tune(c, o, t, [660, 990], 0.08, { time: 0.13, gain: 0.24, type: 'triangle' }); },
+  stretch(c, o, t) { tone(c, o, t, { from: 150, to: 330, time: 0.22, gain: 0.16, type: 'sawtooth', cutoff: 700 }); },
+  throw(c, o, t) { hiss(c, o, t, { from: 500, to: 2200, time: 0.24, gain: 1.1, q: 1.4 }); },
+  slap(c, o, t) {
+    hiss(c, o, t, { from: 2600, to: 500, time: 0.12, gain: 1.8, q: 0.7 });
+    tone(c, o, t, { from: 300, to: 110, time: 0.16, gain: 0.5 });
+    tune(c, o, t + 0.16, [1320, 1660, 1980, 1660], 0.09, { time: 0.12, gain: 0.1 });
+  },
+  yum(c, o, t) { tune(c, o, t, [260, 220, 260], 0.12, { to: 180, time: 0.1, gain: 0.35, type: 'triangle' }); },
+  gift(c, o, t) { tune(c, o, t, [784, 988, 1319], 0.09, { time: 0.16, gain: 0.2, type: 'triangle' }); },
+  wear(c, o, t) { tune(c, o, t, [659, 880, 1109, 1319], 0.07, { time: 0.18, gain: 0.2, type: 'triangle' }); },
+  dive(c, o, t) { hiss(c, o, t, { from: 900, to: 350, time: 0.3, gain: 0.6, q: 0.8 }); },
+  plop(c, o, t) { hiss(c, o, t, { from: 1100, to: 300, time: 0.22, gain: 0.8, q: 0.8 }); },
   miss(c, o, t) { tone(c, o, t, { from: 330, to: 165, time: 0.26, gain: 0.22, type: 'square', cutoff: 1200 }); },
   growl(c, o, t) {
     for (let i = 0; i < 7; i++) {
@@ -56,7 +70,7 @@ export const SOUNDS = {
   tap(c, o, t) { tone(c, o, t, { from: 640, to: 860, time: 0.07, gain: 0.2, type: 'triangle' }); },
 };
 
-const BUZZ = { hit: 60, bump: 25, mauled: [120, 60, 200], growl: 80 };
+const BUZZ = { hit: 60, bump: 25, mauled: [120, 60, 200], growl: 80, slap: [80, 40, 120], catch: 20 };
 
 let context = null, output = null;
 let effectsOn = true, musicOn = true;

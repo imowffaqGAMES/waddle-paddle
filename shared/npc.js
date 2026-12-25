@@ -1,6 +1,7 @@
 // The computer player. It presses the same two buttons a person would, so it
 // follows exactly the same rules.
-import { actionFor, press, TUNING } from './sim.js';
+import { actionFor, aimAt, findThrow, press, throwFish, TUNING } from './sim.js';
+import { apart, canSee, pointAhead } from './track.js';
 
 export const NPC = {
   cruise: 215,           // stops paddling forward above this speed
@@ -11,6 +12,8 @@ export const NPC = {
   reactMin: 0.35,        // seconds before it reacts to a chance to whack
   reactMax: 0.95,
   bearReact: 0.1,        // much quicker when an angry bear is close
+  throwMin: 0.5,         // seconds before it throws the fish it carries
+  throwMax: 2,
   retreatTime: 2.5,      // leaves the other float alone after landing a whack
   lookAhead: 7,          // river points it looks ahead when steering
 };
@@ -20,7 +23,8 @@ export const NPC = {
 export function createNpc(random = Math.random) {
   return {
     lane: random() * 1.2 - 0.6, pace: random() * 36 - 18,
-    nextTap: NPC.startWait, retreatUntil: 0, whackAt: { left: 0, right: 0 },
+    fork: random() < 0.5, // which way round it takes where the river splits
+    throwAt: 0, nextTap: NPC.startWait, retreatUntil: 0, whackAt: { left: 0, right: 0 },
   };
 }
 
@@ -40,41 +44,56 @@ export function thinkNpc(world, index) {
     }
   }
 
+  const prey = findThrow(world, index);
+  if (!prey) brain.throwAt = 0;
+  else if (!brain.throwAt) brain.throwAt = world.time + NPC.throwMin + world.random() * (NPC.throwMax - NPC.throwMin);
+  else if (world.time >= brain.throwAt) {
+    // Aims where the target is going to be, but not perfectly.
+    const moving = prey.kind === 'float' ? world.floats[prey.index] : prey.kind === 'bear' ? world.bears[prey.index] : {};
+    const { angle, power } = aimAt(me, prey, moving);
+    throwFish(world, index, angle + (world.random() - 0.5) * 0.3, power);
+    brain.throwAt = 0;
+  }
+
   if (world.time < brain.nextTap) return;
   brain.nextTap = world.time + NPC.tapGap;
   steer(world, index, me, brain);
 }
 
 function steer(world, index, me, brain) {
-  const { points } = world.track;
-  const others = world.floats.filter((f, i) => i !== index);
+  const others = world.floats.filter((f, i) => i !== index && !f.finishedAt);
   const near = f => Math.hypot(f.x - me.x, f.y - me.y);
   const rival = others.toSorted((a, b) => near(a) - near(b))[0];
   // Keeps an eye on the best person, or on the best float when nobody plays.
   const people = others.filter(f => !f.npc);
   const behind = others.length ? Math.max(...(people.length ? people : others).map(f => f.progress)) - me.progress : 0;
 
-  const target = points[Math.min(points.length - 1, me.at + NPC.lookAhead)];
+  const { track } = world, ahead = steps => pointAhead(track, me.at, steps, brain.fork);
+  let steps = NPC.lookAhead, target = ahead(steps);
+  // Never steers straight at a bank: with land in between, it looks less far.
+  while (steps > 0 && !canSee(track, me, target)) target = ahead(steps -= 1);
+  // In a tight corner the river comes back close to the float. Then it looks
+  // further, or it would keep turning around one place.
+  while (steps >= NPC.lookAhead && steps < 13 && near(target) < 290 && canSee(track, me, ahead(steps + 1))) target = ahead(steps += 1);
   const spot = share => {
-    const side = share * (target.w - TUNING.floatRadius - 20);
+    // In the lake it doesn't wander off to the far side.
+    const side = share * (Math.min(target.w, 450) - TUNING.floatRadius - 20);
     return { x: target.x + Math.cos(target.angle) * side, y: target.y + Math.sin(target.angle) * side };
   };
-  const obstacles = [
-    ...world.track.islands.map(i => ({ x: i.x, y: i.y, r: i.r, at: i.at })),
-    ...world.bears.map(b => ({ x: b.x, y: b.y, r: TUNING.bearRadius + 25, at: b.at })),
-  ].filter(o => Math.abs(o.at - me.at - 5) < 12);
+  const obstacles = world.bears.filter(b => near(b) < 700 && !apart(b, me)).map(b => ({ x: b.x, y: b.y, r: TUNING.bearRadius + 25 }));
 
   // Try a few ways through and take the one with the most room.
   const wantsFight = rival && near(rival) < 450 && world.time > brain.retreatUntil
-    && Object.values(rival.penguins).some(p => p.safeUntil <= world.time);
+    && Object.values(rival.ducks).some(p => p.safeUntil <= world.time);
   let best = null, least = Infinity;
   for (const share of [0, -0.35, 0.35, -0.7, 0.7, -1, 1]) {
     const to = spot(share);
     let cost = Math.abs(share - brain.lane) * 25;
     for (const o of obstacles) {
       const room = distanceToPath(o, me, to) - o.r - TUNING.floatRadius;
-      if (room < 45) cost += (45 - room) * (o.r > 80 ? 3 : 5);
+      if (room < 45) cost += (45 - room) * 5;
     }
+    if (share && !canSee(track, me, to)) cost += 400;
     if (wantsFight) cost += Math.hypot(to.x - rival.x, to.y - rival.y) * 0.12;
     if (cost < least) { least = cost; best = to; }
   }
