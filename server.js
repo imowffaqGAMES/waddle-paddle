@@ -12,6 +12,8 @@ import { exec } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { attachRooms } from './rooms.js';
+import { MAPS } from './shared/courses.js';
+import { getMap } from './shared/map.js';
 
 const portOption = process.argv.find(a => a.startsWith('--port='));
 const online = !!process.env.PORT; // running on a website host
@@ -61,6 +63,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404).end('Not found');
   }
 });
+
+// All maps are made before anybody can join. On a slow website host this takes
+// a moment, and during a match that would throw the players out.
+for (const map of MAPS) getMap(map);
 
 attachRooms(server, { address: localOnly || online ? '' : wifiAddresses().map(ip => `http://${ip}:${PORT}`)[0] });
 
